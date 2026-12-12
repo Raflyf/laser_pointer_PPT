@@ -49,7 +49,7 @@ jobs:
           path: dist-release/*
 
   android:
-    name: APK Android (release arm64, dioptimalkan)
+    name: APK Android (release universal + arm64, dioptimalkan)
     runs-on: ubuntu-latest
     needs: test
     steps:
@@ -65,7 +65,7 @@ jobs:
         with: { node-version: "22" }
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
       # Runner GitHub sudah membawa Android SDK + cmdline-tools di $ANDROID_HOME.
@@ -81,20 +81,28 @@ jobs:
       - name: Dependensi frontend
         run: npm --prefix apps/desktop ci
       # Proyek gen/android sudah termasuk di repo (manifest + izin kamera/Wi-Fi dikustomisasi).
-      # Release + arm64 saja: .so ter-strip & LTO (bukan debug universal 4-ABI ~195MB).
-      - name: Build APK release arm64
+      # Dual-APK seperti Ferric: universal (semua ABI, untuk HP lama 32-bit s.d emulator)
+      # + arm64 saja (rekomendasi, lebih kecil). Release: .so ter-strip & LTO, bukan debug ~195MB.
+      # minSdk proyek = 24 (Android 7.0) sampai versi terbaru.
+      # max-page-size=16384: syarat ELF 16KB untuk Android 15+ (pola sama seperti Ferric).
+      - name: Build APK release (universal + arm64)
         working-directory: apps/desktop
-        run: npx tauri android build --apk --target aarch64
+        env:
+          CARGO_ENCODED_RUSTFLAGS: "-Clink-arg=-Wl,-z,max-page-size=16384"
+        run: |
+          npx tauri android build --apk
+          npx tauri android build --apk --target aarch64
       - name: Rename APK untuk rilis
         run: |
           mkdir -p dist-release
-          cp apps/desktop/src-tauri/gen/android/app/build/outputs/apk/arm64/release/app-arm64-release.apk dist-release/PointerPPT-Android-v0.1.0.apk
+          cp apps/desktop/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk dist-release/PointerPPT-Android-universal-v0.1.0.apk
+          cp apps/desktop/src-tauri/gen/android/app/build/outputs/apk/arm64/release/app-arm64-release.apk dist-release/PointerPPT-Android-arm64-v0.1.0.apk
           ls -lh dist-release/
       - name: Unggah APK
         uses: actions/upload-artifact@v4
         with:
           name: PointerPPT-Android
-          path: dist-release/PointerPPT-Android-v0.1.0.apk
+          path: dist-release/*.apk
 
   release:
     name: Rilis GitHub (tag v*)
@@ -116,7 +124,8 @@ jobs:
             Aset rilis ini, semua dalam satu rilis:
             - `PointerPPT-Windows-Setup-v0.1.0.exe` — installer Windows (NSIS, disarankan). Klik dua kali, selesai.
             - `PointerPPT-Windows-v0.1.0.msi` — installer Windows alternatif (MSI, untuk deployment organisasi).
-            - `PointerPPT-Android-v0.1.0.apk` — aplikasi Android release arm64 yang dioptimalkan (sideload: izinkan instal dari sumber tidak dikenal sekali saja; butuh HP arm64 — hampir semua HP modern).
+            - `PointerPPT-Android-arm64-v0.1.0.apk` — aplikasi Android release untuk HP modern 64-bit (rekomendasi, paling kecil).
+            - `PointerPPT-Android-universal-v0.1.0.apk` — aplikasi Android release universal untuk semua HP termasuk jadul 32-bit & emulator. Keduanya Android 7.0+ (API 24) sampai versi terbaru, dioptimalkan (sideload: izinkan instal dari sumber tidak dikenal sekali saja).
 
             Cara pakai: pasang host di laptop → panel menampilkan QR → pindai dari HP.
             Mode Wi-Fi lokal langsung jalan; mode internet butuh relay (folder `relay/` di repo) atau Tailscale di kedua perangkat.

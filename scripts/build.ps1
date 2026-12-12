@@ -38,10 +38,18 @@ try {
         if (-not $env:ANDROID_HOME) { throw "ANDROID_HOME belum di-set (folder SDK Android)." }
         if (-not $env:NDK_HOME) { throw "NDK_HOME belum di-set (folder NDK di dalam SDK)." }
         Push-Location apps/desktop
-        try { npx tauri android build --apk --target aarch64; if ($LASTEXITCODE -ne 0) { throw "android build gagal" } }
+        try {
+            $env:CARGO_ENCODED_RUSTFLAGS = "-Clink-arg=-Wl,-z,max-page-size=16384"
+            npx tauri android build --apk; if ($LASTEXITCODE -ne 0) { throw "android build universal gagal" }
+            npx tauri android build --apk --target aarch64; if ($LASTEXITCODE -ne 0) { throw "android build arm64 gagal" }
+        }
         finally { Pop-Location }
-        $apk = Get-ChildItem (Join-Path $root "apps/desktop/src-tauri/gen/android/app/build/outputs/apk") -Recurse -Filter *.apk | Select-Object -First 1
-        if ($apk) { Copy-Item $apk.FullName (Join-Path $dist "PointerPPT-Android-v0.1.0.apk"); Write-Host "APK disalin ke $dist" }
+        $apkOut = Join-Path $root "apps/desktop/src-tauri/gen/android/app/build/outputs/apk"
+        $apk64 = Join-Path $apkOut "arm64/release/app-arm64-release.apk"
+        $apkUniv = Join-Path $apkOut "universal/release/app-universal-release.apk"
+        if (Test-Path $apk64) { Copy-Item $apk64 (Join-Path $dist "PointerPPT-Android-arm64-v0.1.0.apk") }
+        if (Test-Path $apkUniv) { Copy-Item $apkUniv (Join-Path $dist "PointerPPT-Android-universal-v0.1.0.apk") }
+        Write-Host "APK disalin ke $dist"
     }
     Write-Host "SELESAI. Artefak di $dist"
 } finally { Pop-Location }

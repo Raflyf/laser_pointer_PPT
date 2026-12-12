@@ -24,7 +24,7 @@ button:focus-visible, input:focus-visible, a:focus-visible{outline:3px solid var
 .ic{width:22px;height:22px;flex:none}
 .ic-big{width:30px;height:30px}
 [hidden]{display:none!important}
-.screen{min-height:100dvh}
+.screen{min-height:100vh;min-height:100dvh}
 
 h1{font-family:var(--font-display); font-size:1.35rem; letter-spacing:.14em; margin:0; font-weight:700}
 h2{font-family:var(--font-display); font-size:1.02rem; letter-spacing:.04em; margin:0 0 .6rem; display:flex; align-items:center; gap:.5rem}

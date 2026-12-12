@@ -12,7 +12,10 @@ Semua aset dirilis bersama dalam satu rilis:
 |---|---|
 | `PointerPPT-Windows-Setup-v0.1.0.exe` | Installer Windows (NSIS) — disarankan |
 | `PointerPPT-Windows-v0.1.0.msi` | Installer Windows alternatif (MSI) |
-| `PointerPPT-Android-v0.1.0.apk` | Aplikasi Android release arm64 (dioptimalkan: .so ter-strip, LTO, satu ABI; pasang langsung/sideload) |
+| `PointerPPT-Android-arm64-v0.1.0.apk` | Aplikasi Android release untuk HP modern 64-bit (rekomendasi; .so ter-strip + LTO) |
+| `PointerPPT-Android-universal-v0.1.0.apk` | Aplikasi Android release universal untuk semua HP termasuk jadul 32-bit & emulator |
+
+Kompatibilitas Android: **7.0 (API 24) sampai versi terbaru** — pola dual-APK yang sama seperti proyek Ferric. Hampir semua HP modern pakai `arm64`; HP jadul 32-bit (Android 7–9) atau emulator pakai `universal`. Frontend dikompilasi ke ES2019 agar WebView bawaan HP lama tetap menjalankan touchpad/gyro. Aplikasi lama pun bisa memakai halaman web remote (PWA) tanpa APK bila WebView-nya sangat tua.
 
 Butuh Microsoft Edge WebView2 di Windows lama? Installer menyertakan bootstrapper-nya.
 
