@@ -61,21 +61,26 @@ jobs:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
-      - uses: android-actions/setup-android@v3
+      # Runner GitHub sudah membawa Android SDK + cmdline-tools di $ANDROID_HOME.
+      # (android-actions/setup-android v3 gagal: meminta paket lawas "tools" yang sudah tidak ada.)
       - name: Bebaskan ruang disk runner
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: true
           android: false
-      - name: Pasang NDK
-        run: sdkmanager "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Pasang NDK & CMake via sdkmanager runner
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
+          "$SM" --sdk_root="$SDK" "ndk;28.2.13676358" "cmake;3.22.1"
+          echo "NDK_HOME=$SDK/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
       - name: Dependensi frontend
         run: npm --prefix apps/desktop ci
       # Proyek gen/android sudah termasuk di repo (manifest + izin kamera/Wi-Fi dikustomisasi).
       - name: Build APK debug
         working-directory: apps/desktop
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
         run: npx tauri android build --apk --debug
       - name: Rename APK untuk rilis
         run: |
