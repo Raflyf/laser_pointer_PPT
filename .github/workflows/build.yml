@@ -54,6 +54,13 @@ jobs:
     needs: test
     steps:
       - uses: actions/checkout@v4
+      # HARUS pertama: tool-cache:true menghapus hostedtoolcache — bila dijalankan
+      # setelah setup-node/setup-java, JDK & Node yang baru dipasang ikut terhapus.
+      - name: Bebaskan ruang disk runner
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: false
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - uses: dtolnay/rust-toolchain@stable
@@ -63,11 +70,6 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       # Runner GitHub sudah membawa Android SDK + cmdline-tools di $ANDROID_HOME.
       # (android-actions/setup-android v3 gagal: meminta paket lawas "tools" yang sudah tidak ada.)
-      - name: Bebaskan ruang disk runner
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          tool-cache: true
-          android: false
       - name: Pasang NDK & CMake via sdkmanager runner
         run: |
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
