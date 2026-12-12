@@ -25,6 +25,17 @@ android {
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+    // Keystore debug dipin di repo agar tanda tangan APK konsisten antar rilis
+    // (instalasi bisa diperbarui in-place). Ini kunci DEBUG publik standar
+    // (password "android") — hanya untuk sideload, bukan untuk Play Store.
+    signingConfigs {
+        create("release") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
@@ -39,10 +50,10 @@ android {
             }
         }
         getByName("release") {
-            // Sideload release ditandatangani kunci debug agar langsung bisa dipasang
-            // & diperbarui antar versi (pola sama seperti proyek Ferric: release ?: debug).
-            // Untuk Play Store, ganti dengan keystore rilis asli via signingConfigs "release".
-            signingConfig = signingConfigs.getByName("debug")
+            // Sideload release ditandatangani keystore debug yang dipin di repo
+            // (pola Ferric: release ?: debug). Untuk Play Store, ganti isinya
+            // dengan keystore rilis asli.
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                enable = true
             }

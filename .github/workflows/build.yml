@@ -91,23 +91,33 @@ jobs:
         env:
           CARGO_ENCODED_RUSTFLAGS: "-Clink-arg=-Wl,-z,max-page-size=16384"
         run: npx tauri android build --apk
-      - name: Stage universal + turunkan arm64
+      - name: Stage universal (langsung diunggah sebagai jaring pengaman)
         run: |
-          mkdir -p dist-release strip-work
+          mkdir -p dist-release
           APKDIR=apps/desktop/src-tauri/gen/android/app/build/outputs/apk
           UNI=$(find "$APKDIR" -name '*universal*.apk' | head -1)
           echo "universal hasil build: $UNI"
           test -n "$UNI"
           cp "$UNI" dist-release/PointerPPT-Android-universal-v0.1.0.apk
+          ls -lh dist-release/
+      - name: Unggah universal mentah
+        uses: actions/upload-artifact@v4
+        with:
+          name: PointerPPT-Universal-Raw
+          path: dist-release/PointerPPT-Android-universal-v0.1.0.apk
+      - name: Turunkan arm64 dari universal
+        run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
-          echo "build-tools: $BT"
+          KS=apps/desktop/src-tauri/gen/android/app/debug.keystore
+          echo "build-tools: $BT keystore: $KS"; test -f "$KS"
+          mkdir -p strip-work
           cd strip-work
-          unzip -q "../$UNI"
+          unzip -q "../dist-release/PointerPPT-Android-universal-v0.1.0.apk"
           rm -rf META-INF lib/armeabi-v7a lib/x86 lib/x86_64
           zip -qr -0 app.apk .
           cd ..
           "$BT/zipalign" -f -P 16 4 strip-work/app.apk strip-work/app-aligned.apk
-          "$BT/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android --out dist-release/PointerPPT-Android-arm64-v0.1.0.apk strip-work/app-aligned.apk
+          "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android --out dist-release/PointerPPT-Android-arm64-v0.1.0.apk strip-work/app-aligned.apk
           "$BT/apksigner" verify --print-certs dist-release/PointerPPT-Android-arm64-v0.1.0.apk | head -3
           ls -lh dist-release/
       - name: Unggah APK
