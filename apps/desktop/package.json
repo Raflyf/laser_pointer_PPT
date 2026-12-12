@@ -8,7 +8,7 @@
     "build:web": "tsc -p ../web/tsconfig.json",
     "dev:host": "tauri dev",
     "build:exe": "tauri build",
-    "build:apk": "tauri android build --apk"
+    "build:apk": "tauri android build --apk --target aarch64"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",

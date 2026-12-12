@@ -38,7 +38,7 @@ try {
         if (-not $env:ANDROID_HOME) { throw "ANDROID_HOME belum di-set (folder SDK Android)." }
         if (-not $env:NDK_HOME) { throw "NDK_HOME belum di-set (folder NDK di dalam SDK)." }
         Push-Location apps/desktop
-        try { npx tauri android build --apk --debug; if ($LASTEXITCODE -ne 0) { throw "android build gagal" } }
+        try { npx tauri android build --apk --target aarch64; if ($LASTEXITCODE -ne 0) { throw "android build gagal" } }
         finally { Pop-Location }
         $apk = Get-ChildItem (Join-Path $root "apps/desktop/src-tauri/gen/android/app/build/outputs/apk") -Recurse -Filter *.apk | Select-Object -First 1
         if ($apk) { Copy-Item $apk.FullName (Join-Path $dist "PointerPPT-Android-v0.1.0.apk"); Write-Host "APK disalin ke $dist" }

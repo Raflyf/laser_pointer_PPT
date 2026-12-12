@@ -12,7 +12,7 @@ Semua aset dirilis bersama dalam satu rilis:
 |---|---|
 | `PointerPPT-Windows-Setup-v0.1.0.exe` | Installer Windows (NSIS) — disarankan |
 | `PointerPPT-Windows-v0.1.0.msi` | Installer Windows alternatif (MSI) |
-| `PointerPPT-Android-v0.1.0.apk` | Aplikasi Android (pasang langsung/sideload) |
+| `PointerPPT-Android-v0.1.0.apk` | Aplikasi Android release arm64 (dioptimalkan: .so ter-strip, LTO, satu ABI; pasang langsung/sideload) |
 
 Butuh Microsoft Edge WebView2 di Windows lama? Installer menyertakan bootstrapper-nya.
 

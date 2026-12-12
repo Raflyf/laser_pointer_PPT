@@ -39,6 +39,10 @@ android {
             }
         }
         getByName("release") {
+            // Sideload release ditandatangani kunci debug agar langsung bisa dipasang
+            // & diperbarui antar versi (pola sama seperti proyek Ferric: release ?: debug).
+            // Untuk Play Store, ganti dengan keystore rilis asli via signingConfigs "release".
+            signingConfig = signingConfigs.getByName("debug")
             optimization {
                enable = true
             }
