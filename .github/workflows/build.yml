@@ -95,8 +95,17 @@ jobs:
       - name: Rename APK untuk rilis
         run: |
           mkdir -p dist-release
-          cp apps/desktop/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk dist-release/PointerPPT-Android-universal-v0.1.0.apk
-          cp apps/desktop/src-tauri/gen/android/app/build/outputs/apk/arm64/release/app-arm64-release.apk dist-release/PointerPPT-Android-arm64-v0.1.0.apk
+          APKDIR=apps/desktop/src-tauri/gen/android/app/build/outputs/apk
+          echo "Semua APK hasil build:"; find "$APKDIR" -name '*.apk' -print
+          UNI=$(find "$APKDIR" -name '*universal*.apk' | head -1)
+          ARM=$(find "$APKDIR" -name '*arm64*.apk' | head -1)
+          if [ -z "$ARM" ]; then
+            ARM=$(find "$APKDIR" -path '*release*' -name '*.apk' ! -name '*universal*' ! -name '*unsigned*' | head -1)
+          fi
+          echo "universal: $UNI"; echo "arm64: $ARM"
+          test -n "$UNI" && test -n "$ARM"
+          cp "$UNI" dist-release/PointerPPT-Android-universal-v0.1.0.apk
+          cp "$ARM" dist-release/PointerPPT-Android-arm64-v0.1.0.apk
           ls -lh dist-release/
       - name: Unggah APK
         uses: actions/upload-artifact@v4

@@ -45,10 +45,10 @@ try {
         }
         finally { Pop-Location }
         $apkOut = Join-Path $root "apps/desktop/src-tauri/gen/android/app/build/outputs/apk"
-        $apk64 = Join-Path $apkOut "arm64/release/app-arm64-release.apk"
-        $apkUniv = Join-Path $apkOut "universal/release/app-universal-release.apk"
-        if (Test-Path $apk64) { Copy-Item $apk64 (Join-Path $dist "PointerPPT-Android-arm64-v0.1.0.apk") }
-        if (Test-Path $apkUniv) { Copy-Item $apkUniv (Join-Path $dist "PointerPPT-Android-universal-v0.1.0.apk") }
+        $apk64 = Get-ChildItem $apkOut -Recurse -Filter *.apk | Where-Object { $_.Name -like "*arm64*" } | Select-Object -First 1
+        $apkUniv = Get-ChildItem $apkOut -Recurse -Filter *.apk | Where-Object { $_.Name -like "*universal*" } | Select-Object -First 1
+        if ($apk64) { Copy-Item $apk64.FullName (Join-Path $dist "PointerPPT-Android-arm64-v0.1.0.apk") }
+        if ($apkUniv) { Copy-Item $apkUniv.FullName (Join-Path $dist "PointerPPT-Android-universal-v0.1.0.apk") }
         Write-Host "APK disalin ke $dist"
     }
     Write-Host "SELESAI. Artefak di $dist"
