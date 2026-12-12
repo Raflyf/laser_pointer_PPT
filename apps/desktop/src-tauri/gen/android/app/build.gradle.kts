@@ -54,15 +54,6 @@ android {
             )
         }
     }
-    // Dual-APK seperti Ferric: satu assembleRelease menghasilkan APK per-ABI
-    // (app-arm64-v8a-release.apk, dst.) + universal. x86 32-bit dibuang.
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
-        }
-    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8

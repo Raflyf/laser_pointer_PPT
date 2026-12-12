@@ -81,29 +81,34 @@ jobs:
       - name: Dependensi frontend
         run: npm --prefix apps/desktop ci
       # Proyek gen/android sudah termasuk di repo (manifest + izin kamera/Wi-Fi dikustomisasi).
-      # Dual-APK seperti Ferric: splits.abi di Gradle membuat APK arm64-v8a + universal
-      # dalam satu assembleRelease. Release: .so ter-strip & LTO, bukan debug ~195MB.
-      # minSdk proyek = 24 (Android 7.0) sampai versi terbaru.
+      # Dual-APK ala Ferric: build universal, lalu turunkan varian arm64-only dari APK yang
+      # sama (buang lib ABI lain, zipalign 16KB, tanda ulang kunci debug). splits.abi Gradle
+      # TIDAK dipakai: plugin Tauri internalnya bertabrakan (abiFilters + task mergeUniversal).
+      # Release: .so ter-strip & LTO, bukan debug ~195MB. minSdk = 24 (Android 7.0) s.d. terbaru.
       # max-page-size=16384: syarat ELF 16KB untuk Android 15+ (pola sama seperti Ferric).
-      - name: Build APK release (universal + arm64 via splits)
+      - name: Build APK release universal
         working-directory: apps/desktop
         env:
           CARGO_ENCODED_RUSTFLAGS: "-Clink-arg=-Wl,-z,max-page-size=16384"
         run: npx tauri android build --apk
-      - name: Rename APK untuk rilis
+      - name: Stage universal + turunkan arm64
         run: |
-          mkdir -p dist-release
+          mkdir -p dist-release strip-work
           APKDIR=apps/desktop/src-tauri/gen/android/app/build/outputs/apk
-          echo "Semua APK hasil build:"; find "$APKDIR" -name '*.apk' -print
           UNI=$(find "$APKDIR" -name '*universal*.apk' | head -1)
-          ARM=$(find "$APKDIR" -name '*arm64*.apk' | head -1)
-          if [ -z "$ARM" ]; then
-            ARM=$(find "$APKDIR" -path '*release*' -name '*.apk' ! -name '*universal*' ! -name '*unsigned*' | head -1)
-          fi
-          echo "universal: $UNI"; echo "arm64: $ARM"
-          test -n "$UNI" && test -n "$ARM"
+          echo "universal hasil build: $UNI"
+          test -n "$UNI"
           cp "$UNI" dist-release/PointerPPT-Android-universal-v0.1.0.apk
-          cp "$ARM" dist-release/PointerPPT-Android-arm64-v0.1.0.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          echo "build-tools: $BT"
+          cd strip-work
+          unzip -q "../$UNI"
+          rm -rf META-INF lib/armeabi-v7a lib/x86 lib/x86_64
+          zip -qr -0 app.apk .
+          cd ..
+          "$BT/zipalign" -f -P 16 4 strip-work/app.apk strip-work/app-aligned.apk
+          "$BT/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android --out dist-release/PointerPPT-Android-arm64-v0.1.0.apk strip-work/app-aligned.apk
+          "$BT/apksigner" verify --print-certs dist-release/PointerPPT-Android-arm64-v0.1.0.apk | head -3
           ls -lh dist-release/
       - name: Unggah APK
         uses: actions/upload-artifact@v4
