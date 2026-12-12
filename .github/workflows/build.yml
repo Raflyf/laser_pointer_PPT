@@ -80,6 +80,14 @@ jobs:
           echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
       - name: Dependensi frontend
         run: npm --prefix apps/desktop ci
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('apps/desktop/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties', 'apps/desktop/src-tauri/gen/android/app/build.gradle.kts', 'apps/desktop/src-tauri/gen/android/build.gradle.kts') }}
+          restore-keys: gradle-
       # Proyek gen/android sudah termasuk di repo (manifest + izin kamera/Wi-Fi dikustomisasi).
       # Dual-APK ala Ferric: build universal, lalu turunkan varian arm64-only dari APK yang
       # sama (buang lib ABI lain, zipalign 16KB, tanda ulang kunci debug). splits.abi Gradle
@@ -90,7 +98,16 @@ jobs:
         working-directory: apps/desktop
         env:
           CARGO_ENCODED_RUSTFLAGS: "-Clink-arg=-Wl,-z,max-page-size=16384"
-        run: npx tauri android build --apk
+        # Retry 3x: resolve dependensi Gradle dari Maven sesekali gagal jaringan sesaat
+        # (terbukti di beberapa run), artefak di ~/.gradle & target/ terpakai ulang antar percobaan.
+        run: |
+          ok=0
+          for i in 1 2 3; do
+            if npx tauri android build --apk; then ok=1; break; fi
+            echo "Percobaan $i gagal — ulangi dalam 30 detik…"
+            sleep 30
+          done
+          test "$ok" = "1"
       - name: Stage universal (langsung diunggah sebagai jaring pengaman)
         run: |
           mkdir -p dist-release
