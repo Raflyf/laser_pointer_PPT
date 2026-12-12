@@ -165,6 +165,7 @@ function initHost(): void {
   }
 
   async function refresh(): Promise<void> {
+    if (document.hidden) return; // panel di tray: jangan bangunkan CPU untuk polling
     try {
       current = await invoke("pairing_info");
       render(false);
@@ -700,11 +701,13 @@ const gyro: GyroState = {
   active: false, centerBeta: null, centerGamma: null, beta: null, gamma: null,
   emaB: 0, emaG: 0, timer: null, heard: false,
 };
-window.addEventListener("deviceorientation", (e) => {
+/* Listener sensor hanya terdaftar saat mode gyro aktif — di luar itu OS tidak
+   mengantarkan event miring sama sekali (hemat CPU/baterai di HP). */
+function onOrientation(e: DeviceOrientationEvent): void {
   if (e.beta === null || e.gamma === null) return;
   if (!gyro.heard) { gyro.heard = true; }
   gyro.beta = e.beta; gyro.gamma = e.gamma;
-});
+}
 
 function gyroStep(): void {
   const bNow = gyro.beta, gNow = gyro.gamma;
@@ -725,10 +728,12 @@ function gyroStep(): void {
 }
 function startGyroLoop(): void {
   stopGyroLoop();
+  window.addEventListener("deviceorientation", onOrientation);
   gyro.emaB = gyro.beta ?? 0; gyro.emaG = gyro.gamma ?? 0;
   gyro.timer = setInterval(gyroStep, 33);
 }
 function stopGyroLoop(): void {
+  window.removeEventListener("deviceorientation", onOrientation);
   if (gyro.timer) clearInterval(gyro.timer);
   gyro.timer = null;
 }

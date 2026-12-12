@@ -103,13 +103,18 @@ impl IntoResponseBody for (StatusCode, &'static str) {
 /// Jalankan server HTTP (+HTTPS bila aktif) dan pemantau status PowerPoint.
 /// Blokir sampai salah satu listener mati; desktop menjalankannya di task.
 pub async fn serve(state: Arc<HostState>) {
-    // Polling status PPT: 1 detik, siaran hanya saat berubah.
+    // Polling status PPT adaptif: 3 dtk saat tak ada HP terhubung (hemat CPU idle),
+    // 1 dtk saat presentasi sedang dikendalikan. Siaran hanya saat berubah.
     let poll_state = state.clone();
     tokio::spawn(async move {
-        let mut tick = tokio::time::interval(Duration::from_secs(1));
         loop {
-            tick.tick().await;
             poll_state.set_ppt(executor::ppt_active());
+            let gap = if poll_state.clients() > 0 {
+                Duration::from_secs(1)
+            } else {
+                Duration::from_secs(3)
+            };
+            tokio::time::sleep(gap).await;
         }
     });
 

@@ -1,8 +1,27 @@
 //! Pemilihan alamat IP: LAN rumah (192.168/10.x) dan Tailscale (100.64.0.0/10).
 
 use std::net::Ipv4Addr;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+/// Enumerasi adapter jaringan mahal untuk dipanggil tiap poll panel — cache 10 dtk.
+static CACHE: OnceLock<Mutex<(Instant, Vec<Ipv4Addr>)>> = OnceLock::new();
 
 pub fn all_ipv4() -> Vec<Ipv4Addr> {
+    let cache = CACHE.get_or_init(|| Mutex::new((Instant::now() - Duration::from_secs(11), Vec::new())));
+    if let Ok(mut guard) = cache.lock() {
+        if guard.0.elapsed() < Duration::from_secs(10) {
+            return guard.1.clone();
+        }
+        let fresh = enumerate_ipv4();
+        *guard = (Instant::now(), fresh.clone());
+        fresh
+    } else {
+        enumerate_ipv4()
+    }
+}
+
+fn enumerate_ipv4() -> Vec<Ipv4Addr> {
     if_addrs::get_if_addrs()
         .map(|list| {
             list.iter()

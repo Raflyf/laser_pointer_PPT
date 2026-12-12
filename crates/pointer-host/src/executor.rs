@@ -114,16 +114,92 @@ fn press_slide_key(e: &mut enigo::Enigo, key: SlideKey) -> bool {
 pub fn ppt_active() -> bool {
     #[cfg(windows)]
     {
-        use std::ffi::OsStr;
-        use sysinfo::{ProcessRefreshKind, RefreshKind, System};
-        let Ok(mut sys) = System::new_with_specifics(
-            RefreshKind::nothing().with_processes(ProcessRefreshKind::everything()),
-        ) else {
-            return false;
-        };
-        let found = sys.processes_by_exact_name(OsStr::new("POWERPNT.EXE")).next().is_some();
-        found
+        process_running("POWERPNT.EXE")
     }
     #[cfg(not(windows))]
     false
+}
+
+/// Deteksi proses berdasarkan nama exe via snapshot Toolhelp32 — jauh lebih murah
+/// daripada membangun ulang tabel proses sysinfo tiap polling (CPU/RAM idle).
+#[cfg(windows)]
+fn process_running(exe_name: &str) -> bool {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+
+    #[repr(C)]
+    struct ProcessEntry32W {
+        dw_size: u32,
+        cnt_usage: u32,
+        th32_process_id: u32,
+        th32_default_heap_id: usize,
+        th32_module_id: u32,
+        cnt_threads: u32,
+        th32_parent_process_id: u32,
+        pc_pri_class_base: i32,
+        dw_flags: u32,
+        sz_exe_file: [u16; 260],
+    }
+
+    extern "system" {
+        fn CreateToolhelp32Snapshot(dw_flags: u32, th32_process_id: u32) -> *mut std::ffi::c_void;
+        fn Process32FirstW(handle: *mut std::ffi::c_void, entry: *mut ProcessEntry32W) -> i32;
+        fn Process32NextW(handle: *mut std::ffi::c_void, entry: *mut ProcessEntry32W) -> i32;
+        fn CloseHandle(handle: *mut std::ffi::c_void) -> i32;
+    }
+
+    const TH32CS_SNAPPROCESS: u32 = 0x0000_0002;
+    let target: Vec<u16> = OsStr::new(exe_name).encode_wide().collect();
+
+    // SAFETY: handle snapshot dimiliki selama iterasi & ditutup sebelum return;
+    // entri diinisialisasi penuh (dw_size diset) sebelum Process32FirstW.
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap.is_null() || snap as isize == -1 {
+            return false;
+        }
+        let mut entry = ProcessEntry32W {
+            dw_size: std::mem::size_of::<ProcessEntry32W>() as u32,
+            cnt_usage: 0,
+            th32_process_id: 0,
+            th32_default_heap_id: 0,
+            th32_module_id: 0,
+            cnt_threads: 0,
+            th32_parent_process_id: 0,
+            pc_pri_class_base: 0,
+            dw_flags: 0,
+            sz_exe_file: [0; 260],
+        };
+        let mut found = Process32FirstW(snap, &mut entry) != 0;
+        while found {
+            let len = entry.sz_exe_file.iter().position(|&c| c == 0).unwrap_or(260);
+            let name_wide = &entry.sz_exe_file[..len];
+            let fold = |c: u16| -> u16 {
+                if (b'A' as u16..=b'Z' as u16).contains(&c) { c + 32 } else { c }
+            };
+            if name_wide.len() == target.len()
+                && name_wide
+                    .iter()
+                    .zip(target.iter())
+                    .all(|(a, b)| fold(*a) == fold(*b))
+            {
+                CloseHandle(snap);
+                return true;
+            }
+            found = Process32NextW(snap, &mut entry) != 0;
+        }
+        CloseHandle(snap);
+        false
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests_process {
+    use super::process_running;
+
+    #[test]
+    fn detects_running_and_missing_processes() {
+        assert!(process_running("explorer.exe"), "explorer.exe pasti jalan di sesi Windows interaktif");
+        assert!(!process_running("POWERPNT.EXE.tidak-ada-xyz.exe"));
+    }
 }

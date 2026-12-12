@@ -203,17 +203,24 @@ fn size_laser_window(app: &AppHandle) {
 fn cursor_follow_thread(app: AppHandle, laser_flag: Arc<AtomicBool>) {
     tauri::async_runtime::spawn(async move {
         let mut ex = Executor::new();
-        let mut ticker = tokio::time::interval(std::time::Duration::from_millis(16));
+        let mut last = (-1i32, -1i32);
         loop {
-            ticker.tick().await;
+            // Saat laser mati: bangun hanya 5x/detik untuk mengecek flag (CPU ~0).
+            // Saat menyala: 30fps dan eval hanya bila posisi berubah.
             if !laser_flag.load(Ordering::Relaxed) {
+                last = (-1, -1);
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
                 continue;
             }
             let (x, y) = ex.location();
-            if let Some(win) = app.get_webview_window("laser") {
-                let (ox, oy) = win.outer_position().map(|p| (p.x, p.y)).unwrap_or((0, 0));
-                let _ = win.eval(&format!("window.__laser && window.__laser({}, {})", x - ox, y - oy));
+            if (x, y) != last {
+                last = (x, y);
+                if let Some(win) = app.get_webview_window("laser") {
+                    let (ox, oy) = win.outer_position().map(|p| (p.x, p.y)).unwrap_or((0, 0));
+                    let _ = win.eval(&format!("window.__laser && window.__laser({}, {})", x - ox, y - oy));
+                }
             }
+            tokio::time::sleep(std::time::Duration::from_millis(33)).await;
         }
     });
 }
