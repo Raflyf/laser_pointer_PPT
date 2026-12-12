@@ -81,17 +81,15 @@ jobs:
       - name: Dependensi frontend
         run: npm --prefix apps/desktop ci
       # Proyek gen/android sudah termasuk di repo (manifest + izin kamera/Wi-Fi dikustomisasi).
-      # Dual-APK seperti Ferric: universal (semua ABI, untuk HP lama 32-bit s.d emulator)
-      # + arm64 saja (rekomendasi, lebih kecil). Release: .so ter-strip & LTO, bukan debug ~195MB.
+      # Dual-APK seperti Ferric: splits.abi di Gradle membuat APK arm64-v8a + universal
+      # dalam satu assembleRelease. Release: .so ter-strip & LTO, bukan debug ~195MB.
       # minSdk proyek = 24 (Android 7.0) sampai versi terbaru.
       # max-page-size=16384: syarat ELF 16KB untuk Android 15+ (pola sama seperti Ferric).
-      - name: Build APK release (universal + arm64)
+      - name: Build APK release (universal + arm64 via splits)
         working-directory: apps/desktop
         env:
           CARGO_ENCODED_RUSTFLAGS: "-Clink-arg=-Wl,-z,max-page-size=16384"
-        run: |
-          npx tauri android build --apk
-          npx tauri android build --apk --target aarch64
+        run: npx tauri android build --apk
       - name: Rename APK untuk rilis
         run: |
           mkdir -p dist-release

@@ -40,8 +40,7 @@ try {
         Push-Location apps/desktop
         try {
             $env:CARGO_ENCODED_RUSTFLAGS = "-Clink-arg=-Wl,-z,max-page-size=16384"
-            npx tauri android build --apk; if ($LASTEXITCODE -ne 0) { throw "android build universal gagal" }
-            npx tauri android build --apk --target aarch64; if ($LASTEXITCODE -ne 0) { throw "android build arm64 gagal" }
+            npx tauri android build --apk; if ($LASTEXITCODE -ne 0) { throw "android build gagal" }
         }
         finally { Pop-Location }
         $apkOut = Join-Path $root "apps/desktop/src-tauri/gen/android/app/build/outputs/apk"
