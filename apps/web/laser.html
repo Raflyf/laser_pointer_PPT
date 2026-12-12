@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PointerPPT Laser</title>
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+  #dot{
+    position:fixed;left:0;top:0;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;
+    background:#ff3b30;box-shadow:0 0 0 4px rgba(255,59,48,.28),0 0 22px rgba(255,59,48,.85),0 0 46px rgba(255,59,48,.45);
+    pointer-events:none;will-change:transform;
+  }
+  #halo{
+    position:fixed;left:0;top:0;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;
+    border:1.5px solid rgba(255,59,48,.55);pointer-events:none;will-change:transform;
+  }
+</style>
+</head>
+<body>
+<div id="halo"></div>
+<div id="dot"></div>
+<script src="laser.js"></script>
+</body>
+</html>

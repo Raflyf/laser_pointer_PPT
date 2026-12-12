@@ -1,0 +1,20 @@
+# Deploy relay ke Fly.io (region Singapore, dekat Indonesia):
+#   fly launch --config relay/fly.toml --no-deploy
+#   fly deploy --config relay/fly.toml
+# Lalu tempel URL https://<namamu>.fly.dev ke panel host PointerPPT (tab Internet).
+app = "pointer-ppt-relay"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

@@ -1,40 +1,37 @@
-venv/
-__pycache__/
-*.pyc
-static/qr.png
-.env
-.vscode/
+# Rust
+/target/
+**/target/
+.cargo/
 
-# === Pencegahan sampah (ditambahkan 25 Sep) ===
-# Backup files
-*.bak
-*.bak_*
-*_bak
-*.backup
-*.old
-*.orig
-*.bundle
-*.patch
-*.diff
-*.rej
+# Frontend TypeScript (hasil compile tsc — sumbernya .ts)
+apps/web/main.js
+apps/web/laser.js
+apps/web/*.js.map
 
-# Temp & cache
-*.tmp
-*.temp
-*~
-*.swp
-*.swo
-__pycache__/
-*.pyc
-*.pyo
-.cache/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
+# Node
+node_modules/
+apps/desktop/node_modules/
 
-# Logs
+# Android / Tauri generated
+apps/desktop/src-tauri/gen/android/.gradle/
+apps/desktop/src-tauri/gen/android/app/build/
+apps/desktop/src-tauri/gen/android/app/src/main/jniLibs/
+apps/desktop/src-tauri/gen/android/build/
+apps/desktop/src-tauri/gen/schemas/
+
+# Artefak rilis lokal (dibagi via GitHub Release / Actions artifact)
+dist/
+
+# Config lokal aplikasi (token tidak masuk repo)
 *.log
-logs/
+.env
+.env.local
 
-# Git backup folders
-.git-backup-*/
+# Sampah umum
+*.bak
+*.tmp
+*~
+.DS_Store
+.vscode/
+.idea/
+scratch/

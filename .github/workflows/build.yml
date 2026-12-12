@@ -1,0 +1,113 @@
+name: Build PointerPPT (.exe + APK)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Tes Rust (core/host/relay)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build frontend TypeScript
+        run: |
+          npm --prefix apps/desktop ci
+          npm --prefix apps/desktop run build:web
+      - name: cargo test
+        run: cargo test -p pointer-core -p pointer-host -p pointer-relay
+
+  windows:
+    name: Installer Windows (.exe/.msi)
+    runs-on: windows-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Dependensi frontend
+        run: npm --prefix apps/desktop ci
+      - name: Build Tauri (NSIS + MSI)
+        working-directory: apps/desktop
+        run: npx tauri build
+      - name: Rename installer untuk rilis
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist-release | Out-Null
+          Copy-Item (Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1).FullName dist-release/PointerPPT-Windows-Setup-v0.1.0.exe
+          Copy-Item (Get-ChildItem target/release/bundle/msi/*.msi | Select-Object -First 1).FullName dist-release/PointerPPT-Windows-v0.1.0.msi
+      - name: Unggah installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: PointerPPT-Windows
+          path: dist-release/*
+
+  android:
+    name: APK Android (debug, siap sideload)
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: android-actions/setup-android@v3
+      - name: Bebaskan ruang disk runner
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: false
+      - name: Pasang NDK
+        run: sdkmanager "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Dependensi frontend
+        run: npm --prefix apps/desktop ci
+      # Proyek gen/android sudah termasuk di repo (manifest + izin kamera/Wi-Fi dikustomisasi).
+      - name: Build APK debug
+        working-directory: apps/desktop
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+        run: npx tauri android build --apk --debug
+      - name: Rename APK untuk rilis
+        run: |
+          mkdir -p dist-release
+          cp apps/desktop/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk dist-release/PointerPPT-Android-v0.1.0.apk
+      - name: Unggah APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PointerPPT-Android
+          path: dist-release/PointerPPT-Android-v0.1.0.apk
+
+  release:
+    name: Rilis GitHub (tag v*)
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    needs: [windows, android]
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: PointerPPT ${{ github.ref_name }}
+          files: "**/*"
+          body: |
+            **PointerPPT ${{ github.ref_name }}** — remote presentasi dari HP (touchpad, laser, gyro), pairing QR.
+
+            Aset rilis ini, semua dalam satu rilis:
+            - `PointerPPT-Windows-Setup-v0.1.0.exe` — installer Windows (NSIS, disarankan). Klik dua kali, selesai.
+            - `PointerPPT-Windows-v0.1.0.msi` — installer Windows alternatif (MSI, untuk deployment organisasi).
+            - `PointerPPT-Android-v0.1.0.apk` — aplikasi Android (sideload: izinkan instal dari sumber tidak dikenal sekali saja).
+
+            Cara pakai: pasang host di laptop → panel menampilkan QR → pindai dari HP.
+            Mode Wi-Fi lokal langsung jalan; mode internet butuh relay (folder `relay/` di repo) atau Tailscale di kedua perangkat.
+
+            Butuh WebView2 di Windows lama? Installer menyertakan bootstrapper-nya.

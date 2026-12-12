@@ -1,90 +1,113 @@
-# Pointer PPT & Laser Remote
+# Pointer PPT
 
-Kendalikan presentasi PowerPoint langsung dari handphone. Tanpa kabel, tanpa aplikasi tambahan.
+Remote presentasi dari HP untuk PowerPoint di Windows: touchpad, laser pointer, dan kendali gyro — terhubung lewat QR code, tanpa kabel.
 
-Aplikasi web berbasis **Flask + Socket.IO** yang mengubah laptop menjadi remote presentasi. Cukup scan QR code, dan handphone menjadi touchpad dan laser pointer untuk slide.
+**Versi 0.1.0** adalah rilis pertama hasil migrasi total dari Python/Flask ke Rust. Satu basis kode menghasilkan tiga bentuk: aplikasi desktop Windows (`.exe`), aplikasi Android (`.apk`), dan halaman web remote untuk browser HP.
 
----
+## Unduh (GitHub Release)
+
+Semua aset dirilis bersama dalam satu rilis:
+
+| Berkas | Isi |
+|---|---|
+| `PointerPPT-Windows-Setup-v0.1.0.exe` | Installer Windows (NSIS) — disarankan |
+| `PointerPPT-Windows-v0.1.0.msi` | Installer Windows alternatif (MSI) |
+| `PointerPPT-Android-v0.1.0.apk` | Aplikasi Android (pasang langsung/sideload) |
+
+Butuh Microsoft Edge WebView2 di Windows lama? Installer menyertakan bootstrapper-nya.
+
+## Cara pakai
+
+1. Pasang aplikasi host di laptop, buka PowerPoint, tekan **F5**.
+2. Panel host menampilkan QR. Pindai dari kamera HP (browser langsung terbuka & terhubung) atau dari tombol pindai di aplikasi Android.
+3. Kendalikan dari HP: geser touchpad untuk kursor, ketuk untuk klik, dua jari untuk gulir, miringkan HP untuk gyro, tombol besar untuk slide berikutnya/sebelumnya.
+
+### Mode sambungan
+
+| Mode | Jaringan | Keterangan |
+|---|---|---|
+| Wi-Fi lokal | Laptop & HP satu Wi-Fi/hotspot | Langsung jalan, tercepat. QR memakai HTTPS agar gyro berfungsi di browser. |
+| Tailscale / VPN | Jaringan apa pun | Pasang Tailscale (gratis) di laptop & HP, masuk tailnet yang sama. Panel host otomatis mendeteksi alamat 100.x dan QR dibuat darinya. |
+| Internet (relay) | Jaringan apa pun | Laptop & HP sama-sama menyambung keluar ke server relay kecil. Deploy dari folder `relay/` (Docker/Fly/VPS), tempel alamatnya di panel host, pindai QR dari aplikasi Android. |
+
+Tanpa kamera: aplikasi Android bisa **mencari host di Wi-Fi** (mDNS) atau mengetik IP/kode manual. Sambungan non-QR memakai **PIN 6 digit** — angka yang sama tampil di laptop dan HP, ketuk "Angka sama — Pasangkan" hanya bila sama persis.
+
+Di browser, halaman remote bisa dipasang ke home screen HP (ikon PointerPPT, "Add to Home Screen") tanpa APK.
 
 ## Fitur
 
-| Fitur | Deskripsi |
-|---|---|
-| Kontrol dari HP | UI mobile-first; scan QR, langsung jalan. |
-| Touchpad Natural | Geser 1 jari gerakkan kursor, 2 jari scroll (dengan inertia ala touchpad fisik). Tap = klik kiri, double-tap = klik kanan. |
-| Laser Pointer | Dua mode: `Ctrl+L` (mode PPT) atau overlay laser di seluruh layar. |
-| Gyroscope Control | Miringkan HP untuk menggerakkan kursor. Sensornya butuh koneksi HTTPS. |
-| Navigasi Slide | Tombol Next / Prev, Esc, dan Mulai Presentasi (F5). |
-| Token Akses Otomatis | Setiap koneksi divalidasi token acak; orang lain di jaringan tidak bisa mengontrol. |
-
----
-
-## Cara Penggunaan
-
-### Prasyarat
-- Python 3.9+
-- PowerPoint terbuka di laptop (Windows)
-
-### Menjalankan
-
-```bash
-# 1. Install dependensi
-pip install -r requirements.txt
-
-# 2. Jalankan
-python app.py
-```
-
-Atau cukup klik **`run.bat`**.
-
-Server akan menampilkan:
-- **QR Code** pop-up + URL lokal (`https://192.168.1.x:5000`)
-- **URL ngrok** publik (opsional, akses dari luar jaringan)
-
-### Menggunakan
-
-1. Pastikan laptop dan HP di jaringan WiFi yang sama (atau hotspot).
-2. Scan QR code dari handphone.
-3. Bila muncul peringatan *"Connection is not private"*, pilih **Advanced → Proceed**. Ini normal: sertifikat self-signed dipakai agar sensor gyroscope berfungsi (HTTPS).
-4. Buka file PowerPoint di laptop, tekan **F5** untuk masuk mode presentasi.
-5. Kontrol dari HP: touchpad / gyro / tombol slide.
-
----
+- **Touchpad**: gerakan relatif dengan akselerasi, ketuk = klik kiri, ketuk dua kali = klik kanan, dua jari = gulir dengan momentum, tahan & geser = seret berkas.
+- **Gyro**: miringkan HP untuk menggerakkan kursor, dengan kalibrasi titik tengah, deadzone, dan smoothing.
+- **Laser layar**: titik laser merah mengikuti kursor di seluruh layar laptop. **Laser PPT**: hotkey bawaan PowerPoint (Ctrl+L).
+- **Navigasi slide**: berikutnya/sebelumnya (tombol jempol besar), Mulai (F5), Keluar (Esc), layar hitam (B).
+- **Status PPT**: panel host & HP tahu saat PowerPoint sedang berjalan.
+- **Token akses**: QR membawa token acak per sesi; ganti token kapan saja dari panel host dan semua HP lama terputus.
+- **Sambung ulang otomatis** dengan backoff saat jaringan putus; gerakan basi tidak ditumpuk.
 
 ## Keamanan
 
-- **Token akses otomatis**: server membuat token acak (`secrets.token_urlsafe`) setiap dijalankan. Client wajib mengirim token lewat `auth.token` saat koneksi Socket.IO. Tanpa token benar, koneksi ditolak.
-- Gunakan token tetap dengan env `POINTER_TOKEN`; `POINTER_SECRET` untuk kunci Flask.
-- HTTPS self-signed dipakai untuk **local IP** (wajib bagi gyroscope di browser HP). Ngrok dipakai sebagai opsi akses jarak jauh.
-- Jangan membuka server di jaringan publik tanpa memahami risikonya. Token melindungi kontrol, bukan jaringan.
+- Host hanya menjalankan perintah dari sesi yang terautentikasi (token master dari QR, atau token perangkat hasil pairing PIN). Frame pertama wajib auth; sambungan tanpa auth ditutup setelah 5 detik / 3 percobaan.
+- Relay buta terhadap isi: hanya meneruskan frame antar satu host dan satu remote per kode ruang 6 digit. Token tetap diperiksa host di dalam payload.
+- PIN pairing lewat mDNS bersifat perbandingan visual (seperti numeric comparison Bluetooth) — jalur QR dengan token adalah jalur utama yang direkomendasikan.
+- Server HTTPS memakai sertifikat self-signed yang dibuat saat aplikasi jalan (untuk sensor gyro browser); peringatan "not private" di browser adalah hal normal untuk mode ini. Aplikasi Android tidak butuh langkah itu.
 
----
+Ringkasan ancaman jujur: mode relay mengandalkan keamanan kode ruang + token; siapa pun yang memegang QR/token yang sama bisa mengendalikan. Jangan tampilkan QR ke publik saat mode presentasi sensitif.
 
-## Teknologi
+## Build di GitHub Actions
 
-- **Backend**: Python, Flask, Flask-SocketIO, PyAutoGUI, PyGetWindow, pyngrok
-- **Frontend**: HTML5, CSS3 (glassmorphism), Vanilla JS (Socket.IO client, DeviceOrientationEvent)
-- **Transport**: WebSocket (fallback long-polling)
+Setiap push ke `main` menjalankan tes Rust, build installer Windows, dan build APK. Push tag `v*` (mis. `v0.1.0`) membuat **satu GitHub Release** berisi installer desktop dan APK sekaligus.
 
----
+Build lokal (Windows, butuh Rust + Node + Android SDK/NDK + JDK 17+):
 
-## Struktur Proyek
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1
+# hasil: dist\PointerPPT-Windows-Setup-v0.1.0.exe, dist\PointerPPT-Android-v0.1.0.apk
+```
+
+Urutan penting: frontend TypeScript dikompilasi dulu (`npm run build:web` di `apps/desktop`), baru Rust di-build — file JS hasil tsc ter-embed ke binary host. Tauri menjalankan langkah ini otomatis lewat `beforeBuildCommand`.
+
+## Deploy relay
+
+Relay adalah server WebSocket Rust kecil (`pointer-relay`) yang memasangkan satu host + satu remote per kode ruang.
+
+```bash
+# Docker (VPS)
+docker build -f relay/Dockerfile -t pointer-relay .
+docker run -d -p 8787:8787 -e PORT=8787 pointer-relay
+
+# Fly.io (region Singapore)
+fly launch --config relay/fly.toml --no-deploy
+fly deploy --config relay/fly.toml
+```
+
+Lalu tempel `wss://<domain-relay>/` ke panel host (tab Internet). Lihat `relay/render.yaml` untuk alternatif Render gratis.
+
+## Struktur proyek
 
 ```
 pointer_PPT/
-├── app.py              # Server Flask + Socket.IO + kontrol desktop
-├── laser_overlay.py    # Overlay laser transparan di layar
-├── templates/
-│   └── index.html      # Halaman kontrol HP
-├── static/
-│   ├── css/style.css   # Styling glassmorphism
-│   └── js/main.js      # Logika touchpad, gyro, socket
-├── requirements.txt
-└── run.bat
+├── Cargo.toml                 # workspace Rust
+├── crates/
+│   ├── pointer-core/          # protokol v1, payload QR, token/PIN
+│   ├── pointer-host/          # server LAN/HTTPS+WS, injeksi input Windows, mDNS, klien relay
+│   └── pointer-relay/         # server relay (binary, deployable)
+├── apps/
+│   ├── web/                   # frontend TypeScript bersama (host console + remote + overlay laser)
+│   └── desktop/               # aplikasi Tauri (Windows .exe + Android .apk)
+│       └── src-tauri/gen/android/  # proyek Android hasil generate (termasuk di repo)
+├── relay/                     # Dockerfile + fly.toml + render.yaml
+├── scripts/build.ps1          # build lokal lengkap ke dist/
+└── .github/workflows/build.yml
 ```
 
----
+## Teknologi
+
+- **Desktop/Android shell**: Tauri v2 (satu kode Rust + WebView)
+- **Host**: Rust, Axum (HTTP/WS), Enigo (SendInput Windows), mdns-sd, qrcode
+- **Relay**: Rust, Axum WebSocket — meneruskan frame opaque, tanpa penyimpanan
+- **Frontend**: TypeScript strict, tanpa framework (sengaja: satu berkas, nol bundler)
+- **Transport**: WebSocket (LAN langsung / Tailscale / relay)
 
 ## Lisensi
 
-Dikembangkan untuk keperluan pribadi. Gunakan dengan bijak.
+Pengembangan pribadi. Gunakan dengan bijak — alat kendali jarak jauh yang sah untuk presentasi sendiri.

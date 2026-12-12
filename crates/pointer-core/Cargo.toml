@@ -1,0 +1,11 @@
+[package]
+name = "pointer-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Protokol bersama Pointer PPT: perintah remote, pairing QR, token/PIN."
+
+[dependencies]
+rand = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

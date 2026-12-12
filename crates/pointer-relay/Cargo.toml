@@ -1,0 +1,19 @@
+[package]
+name = "pointer-relay"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Relay Pointer PPT: meneruskan frame WS opaque antar satu host & satu remote per kode ruang. Tanpa menyimpan data."
+
+[[bin]]
+name = "pointer-relay"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+futures-util = "0.3"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
+
+[dev-dependencies]
+tokio-tungstenite = "0.30"

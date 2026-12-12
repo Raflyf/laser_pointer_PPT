@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/pointer-core",
+    "crates/pointer-host",
+    "crates/pointer-relay",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pointer PPT - kendali presentasi dari HP: touchpad, laser, gyro. QR pairing LAN/Tailscale/Relay."
+authors = ["Raflyf"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

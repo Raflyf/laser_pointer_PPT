@@ -1,0 +1,24 @@
+[package]
+name = "pointer-ppt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pointer PPT: aplikasi host Windows + remote Android (Tauri)."
+
+[lib]
+name = "pointer_ppt_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+pointer-core = { path = "../../../crates/pointer-core" }
+pointer-host = { path = "../../../crates/pointer-host" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-barcode-scanner = "2"
+tokio = { version = "1", features = ["time"] }
+
+[target.'cfg(target_os = "android")'.dependencies]

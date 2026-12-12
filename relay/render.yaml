@@ -1,0 +1,13 @@
+# Alternatif Render (gratis, spin-down saat sepi — sambung pertama setelah tidur
+# bisa lambat beberapa detik; Fly/Docker di VPS pribadi lebih responsif).
+services:
+  - type: web
+    name: pointer-ppt-relay
+    runtime: docker
+    dockerfilePath: ./relay/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: PORT
+        value: "10000"
